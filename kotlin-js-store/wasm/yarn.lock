@@ -4,7 +4,6 @@
 
 "@td-kmp/tdlib-wasm@https://github.com/td-kmp/td-pack/releases/download/v1.8.71/tdlib-web.tgz":
   version "1.8.71"
-  uid "69f93f52cc53ac03cb96a646804197fdf71bba72"
   resolved "https://github.com/td-kmp/td-pack/releases/download/v1.8.71/tdlib-web.tgz#69f93f52cc53ac03cb96a646804197fdf71bba72"
 
 "tdlib-worker@file:../../tdlib-web-worker-test/web-worker":
