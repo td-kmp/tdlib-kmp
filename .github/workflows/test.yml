@@ -51,6 +51,11 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Test
         run: ./gradlew :tdlib:macosArm64Test :tdlib:iosSimulatorArm64Test :tdlib-client:macosArm64Test
+      # No test run for these: linking proves TDLib's archive fits each target, the 32-bit watchosArm64 included.
+      - name: Link for tvOS and watchOS
+        run: >
+          ./gradlew :tdlib:linkDebugTestTvosSimulatorArm64 :tdlib:linkDebugTestWatchosSimulatorArm64
+          :tdlib:linkDebugTestWatchosArm64
 
   web:
     runs-on: ubuntu-24.04

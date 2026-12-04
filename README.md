@@ -12,6 +12,8 @@
 | JVM | `jvm` on macOS, Linux and Windows |
 | iOS | `iosArm64`, `iosSimulatorArm64`, `iosX64` |
 | macOS | `macosArm64` |
+| tvOS | `tvosArm64`, `tvosSimulatorArm64` |
+| watchOS | `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64` |
 | Linux | `linuxX64`, `linuxArm64` |
 | Windows | `mingwX64` |
 | Web | `js`, `wasmJs` |
@@ -26,7 +28,7 @@ Requires Kotlin 2.5, Java 21 on the JVM and API level 24 on Android.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.xephosbot:tdlib-kmp-client:1.8.69-1.0.0-alpha03")
+            implementation("io.github.xephosbot:tdlib-kmp-client:1.8.71-1.0.0-alpha03")
         }
     }
 }
