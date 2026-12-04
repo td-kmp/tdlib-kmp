@@ -39,3 +39,5 @@ The file is `libtdjsonjava.dylib`, `libtdjsonjava.so` or `tdjsonjava.dll`.
 ## Kotlin/Native
 
 Nothing to set up. TDLib, with OpenSSL and zlib, is linked statically into your binary.
+
+On watchOS, TDLib reaches Telegram over HTTP only and cannot use a proxy: the system gives applications no raw sockets there.

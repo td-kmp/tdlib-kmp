@@ -32,7 +32,7 @@ kotlin {
     sourceSets {
         webMain.dependencies {
             npm("tdlib-worker", layout.projectDirectory.dir("worker").asFile)
-            npm("@td-kmp/tdlib-wasm", "https://github.com/td-kmp/td-pack/releases/download/v1.8.69/tdlib-web.tgz")
+            npm("@td-kmp/tdlib-wasm", "https://github.com/td-kmp/td-pack/releases/download/v1.8.71/tdlib-web.tgz")
         }
     }
 }
