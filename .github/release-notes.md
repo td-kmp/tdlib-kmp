@@ -2,6 +2,8 @@ TDLib **@TDLIB@** for Kotlin Multiplatform: Android, JVM, iOS, macOS, tvOS, watc
 
 Requires Kotlin 2.5, Java 21 on the JVM, and API level 24 with `jvmTarget` 21 on Android.
 
+Since `1.0.0-alpha04` there is no Kotlin/Native target `macosX64`: Kotlin 2.5 no longer supports it. The JVM artifact still runs on Intel Macs.
+
 ```toml
 [versions]
 tdlib = "@VERSION@"
