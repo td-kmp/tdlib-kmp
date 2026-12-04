@@ -2,17 +2,17 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import java.security.MessageDigest
 
 /** `<resourceDir>/<library>` plus its `.sha256`, which keys the loader's disk cache. */
-@CacheableTask
+@DisableCachingByDefault(because = "Copying again is as fast as loading the file from the build cache")
 abstract class StageTdlibJvmNatives : DefaultTask() {
 
     @get:InputFiles

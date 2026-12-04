@@ -3,16 +3,16 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import java.io.File
 
 // Gradle's tarTree cannot read zstd.
-@CacheableTask
+@DisableCachingByDefault(because = "Unpacking again is as fast as loading the files from the build cache")
 abstract class ExtractTdlibArchive : DefaultTask() {
 
     @get:InputFiles

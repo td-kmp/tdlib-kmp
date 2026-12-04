@@ -1848,8 +1848,6 @@ tapable@^2.3.0, tapable@^2.3.3:
 
 "tdlib-worker@file:../../tdlib-web-worker-test/web-worker":
   version "0.0.0"
-  dependencies:
-    "@td-kmp/tdlib-wasm" "https://github.com/td-kmp/td-pack/releases/download/v1.8.69/tdlib-web.tgz"
 
 terser@^5.51.0:
   version "5.51.2"
