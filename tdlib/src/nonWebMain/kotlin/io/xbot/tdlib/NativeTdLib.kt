@@ -2,6 +2,7 @@ package io.xbot.tdlib
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -18,9 +19,12 @@ public object NativeTdLib : TdLib {
     override fun send(clientId: Int, request: String): Unit = NativeBridge.send(clientId, request)
 
     // Taken on the caller's thread if queued (a hop was a fifth of a burst's time); only a wait blocks an IO thread.
+    // The wait is NonCancellable, as in WorkerTdLib: td_receive cannot be interrupted anyway, and the withContext
+    // that switches threads would drop the event it got if the caller was cancelled meanwhile.
     override suspend fun receive(timeout: Duration): String? = receiving.withLock {
-        NativeBridge.receive(0.0)
-            ?: withContext(Dispatchers.IO) { NativeBridge.receive(timeout.toDouble(DurationUnit.SECONDS)) }
+        NativeBridge.receive(0.0) ?: withContext(NonCancellable) {
+            withContext(Dispatchers.IO) { NativeBridge.receive(timeout.toDouble(DurationUnit.SECONDS)) }
+        }
     }
 
     override suspend fun execute(request: String): String? = NativeBridge.execute(request)
