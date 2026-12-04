@@ -1,4 +1,8 @@
+import com.vanniktech.maven.publish.JavaLibrary
+import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import com.vanniktech.maven.publish.SourcesJar
+import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
@@ -26,11 +30,11 @@ class TdlibJvmRuntimePlatformPlugin : Plugin<Project> {
     override fun apply(project: Project) = with(project) {
         val platform = TdlibJvmPlatform.byId(name)
         pluginManager.apply("java-library")
-        pluginManager.apply("com.vanniktech.maven.publish")
+        pluginManager.apply("com.vanniktech.maven.publish.base")
 
         extensions.configure<JavaPluginExtension> {
-            sourceCompatibility = org.gradle.api.JavaVersion.VERSION_1_8
-            targetCompatibility = org.gradle.api.JavaVersion.VERSION_1_8
+            sourceCompatibility = JavaVersion.toVersion(TDLIB_JVM_TARGET.target)
+            targetCompatibility = JavaVersion.toVersion(TDLIB_JVM_TARGET.target)
         }
 
         val extract = TdlibNatives(this).extract(platform.tdpackAsset)
@@ -45,6 +49,10 @@ class TdlibJvmRuntimePlatformPlugin : Plugin<Project> {
         }
         extensions.getByType<SourceSetContainer>().named("main") {
             resources.srcDir(stage)
+        }
+        // The module has no sources; a sources jar made from the source set would repeat the library, a resource.
+        extensions.configure<MavenPublishBaseExtension> {
+            configure(JavaLibrary(javadocJar = JavadocJar.Empty(), sourcesJar = SourcesJar.Empty()))
         }
 
         configureTdlibPublishing(

@@ -61,7 +61,11 @@ internal class TdReceiver private constructor(val tdLib: TdLib) {
             try {
                 while (true) {
                     val event = tdLib.receive(1.seconds)
-                    if (event != null) runCatching { dispatch(TdEvent(event)) } else if (stopIfIdle()) break
+                    if (event != null) {
+                        val _ = runCatching { dispatch(TdEvent(event)) }
+                    } else if (stopIfIdle()) {
+                        break
+                    }
                 }
             } catch (e: TdLibUnavailableException) {
                 fail(e)

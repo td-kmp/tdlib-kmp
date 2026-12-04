@@ -49,7 +49,7 @@ public class TdClient private constructor(public val id: Int, private val receiv
     /** Closes the instance and waits until TDLib has released it. */
     public suspend fun close() {
         if (authorizationState.value !is AuthorizationStateClosed) {
-            runCatching { send(Close) }
+            val _ = runCatching { send(Close) }
             authorizationState.first { it is AuthorizationStateClosed }
         }
     }

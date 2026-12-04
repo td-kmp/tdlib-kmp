@@ -4,6 +4,10 @@ plugins {
 
 gradlePlugin {
     plugins {
+        register("tdlibLibrary") {
+            id = "tdlib-library"
+            implementationClass = "TdlibLibraryPlugin"
+        }
         register("tdlib") {
             id = "tdlib-convention"
             implementationClass = "TdlibConventionPlugin"

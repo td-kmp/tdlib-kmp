@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package io.xbot.tdlib.worker
 
 /** What the worker posts: an answer (`id` with `data` or `error`), or a message of its own. */

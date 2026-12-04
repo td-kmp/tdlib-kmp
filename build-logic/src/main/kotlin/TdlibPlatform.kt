@@ -1,16 +1,17 @@
 import org.gradle.nativeplatform.MachineArchitecture
 import org.gradle.nativeplatform.OperatingSystemFamily
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.konan.target.KonanTarget
+import org.jetbrains.kotlin.konan.target.presetName
 
 const val TDLIB_GROUP_ID = "io.github.xephosbot"
 const val TDLIB_ARTIFACT_PREFIX = "tdlib-kmp"
 
-/** macos_arm64 → macosArm64 */
-val KonanTarget.gradleName: String
-    get() = name.split('_').mapIndexed { i, part -> if (i == 0) part else part.replaceFirstChar(Char::uppercase) }
-        .joinToString("")
+/** The Java level of everything published for the JVM and Android. */
+val TDLIB_JVM_TARGET = JvmTarget.JVM_21
 
-val KonanTarget.tdpackAsset: String get() = "tdlib-$gradleName"
+/** macos_arm64 → tdlib-macosArm64 */
+val KonanTarget.tdpackAsset: String get() = "tdlib-$presetName"
 
 enum class TdlibJvmPlatform(
     val id: String,

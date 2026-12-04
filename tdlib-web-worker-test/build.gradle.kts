@@ -12,14 +12,17 @@ kotlin {
         browser()
     }
 
-    compilerOptions {
-        optIn.add("kotlin.js.ExperimentalWasmJsInterop")
-    }
-
     sourceSets {
         webMain.dependencies {
             api(libs.kotlinx.browser)
-            implementation(npm("tdlib-worker", layout.projectDirectory.dir("web-worker").asFile))
+            npm("tdlib-worker", layout.projectDirectory.dir("web-worker").asFile)
+            // The worker's peer dependency: TDLib of the version td_api is generated for.
+            npm(
+                "@td-kmp/tdlib-wasm",
+                providers.gradleProperty("tdlib.version").map { version ->
+                    "https://github.com/td-kmp/td-pack/releases/download/v$version/tdlib-web.tgz"
+                },
+            )
         }
     }
 }

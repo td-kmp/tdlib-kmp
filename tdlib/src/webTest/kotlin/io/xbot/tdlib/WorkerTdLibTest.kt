@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package io.xbot.tdlib
 
 import io.xbot.tdlib.worker.createDurableTestWorker

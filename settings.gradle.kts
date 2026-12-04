@@ -52,6 +52,7 @@ include(":tdlib-client")
 include(":tdlib-web-worker-test")
 
 include(":tdlib-jvm-runtime")
-listOf("macos-arm64", "macos-x64", "linux-x64", "linux-arm64", "windows-x64", "windows-arm64").forEach {
-    include(":tdlib-jvm-runtime:$it")
+// One project per platform directory; TdlibJvmPlatform in build-logic knows each by that name.
+rootDir.resolve("tdlib-jvm-runtime").listFiles { dir -> dir.resolve("build.gradle.kts").isFile }!!.sorted().forEach {
+    include(":tdlib-jvm-runtime:${it.name}")
 }
