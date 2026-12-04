@@ -64,8 +64,11 @@ internal class FakeTdLib(private val answer: Answer = okAnswer) : TdLib {
     }
 
     /** TDLib is gone: [receive] throws from now on. */
-    fun stop() {
-        events.close(TdLibUnavailableException("stopped"))
+    fun stop() = fail(TdLibUnavailableException("stopped"))
+
+    /** [receive] throws [cause] from now on. */
+    fun fail(cause: Throwable) {
+        events.close(cause)
     }
 }
 

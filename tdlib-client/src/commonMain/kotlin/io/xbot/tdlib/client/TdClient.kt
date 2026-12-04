@@ -24,6 +24,7 @@ import kotlin.reflect.KClass
  *
  * If the [TdLib] becomes unavailable (web: the worker failed), pending requests fail with
  * [io.xbot.tdlib.TdLibUnavailableException] and [authorizationState] becomes [AuthorizationStateClosed].
+ * The same happens when [TdLib.receive] throws anything else, which is then the exception's cause.
  */
 public class TdClient private constructor(public val id: Int, private val receiver: TdReceiver) {
     private val flows = UpdateFlows()

@@ -1,6 +1,9 @@
 package io.xbot.tdlib
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -9,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -16,7 +20,7 @@ class TdLibTest {
     private val tdLib = testTdLib()
 
     // TDLib answers on its own thread (or from a worker): run on real time, not runTest's virtual clock.
-    private fun test(body: suspend () -> Unit) = runTest {
+    private fun test(body: suspend CoroutineScope.() -> Unit) = runTest {
         withContext(Dispatchers.Default) {
             withTimeout(60.seconds) {
                 tdLib.execute("""{"@type":"setLogVerbosityLevel","new_verbosity_level":1}""")
@@ -33,6 +37,13 @@ class TdLibTest {
             if (predicate(event)) return event
         }
         return null
+    }
+
+    // Exiting with a running instance aborts: atexit tears OpenSSL down under TDLib's threads.
+    private suspend fun close(clientId: Int) {
+        tdLib.send(clientId, """{"@type":"close"}""")
+        val closed = receiveUntil(30.seconds) { "authorizationStateClosed" in it && "\"@client_id\":$clientId" in it }
+        assertNotNull(closed, "The client must close")
     }
 
     @Test
@@ -67,10 +78,29 @@ class TdLibTest {
         assertTrue(response.contains("optionValueString"), "Response type must be 'optionValueString': $response")
         assertTrue(response.contains("\"@client_id\":$clientId"), "Response must carry the client id: $response")
 
-        // Exiting with a running instance aborts: atexit tears OpenSSL down under TDLib's threads.
-        tdLib.send(clientId, """{"@type":"close"}""")
-        val closed = receiveUntil(30.seconds) { "authorizationStateClosed" in it && "\"@client_id\":$clientId" in it }
-        assertNotNull(closed, "The client must close")
+        close(clientId)
+    }
+
+    @Test
+    fun testCancelledReceiveKeepsItsEvent() = test {
+        val clientId = tdLib.createClientId()
+        // The first request starts the instance. Once it has gone quiet, the answer below is the next event.
+        tdLib.send(clientId, """{"@type":"getOption","name":"version","@extra":"start-$clientId"}""")
+        do {
+            val event = tdLib.receive(1.seconds)
+        } while (event != null)
+
+        var taken: String? = null
+        val waiting = launch { taken = tdLib.receive(30.seconds) }
+        delay(500.milliseconds) // by now it waits inside TDLib
+        waiting.cancel()
+        val extra = "kept-$clientId"
+        tdLib.send(clientId, """{"@type":"getOption","name":"version","@extra":"$extra"}""")
+        waiting.join()
+
+        val answer = taken?.takeIf { extra in it } ?: receiveUntil(10.seconds) { extra in it }
+        close(clientId)
+        assertNotNull(answer, "The answer must reach the cancelled receive() or the next one")
     }
 
     @Test

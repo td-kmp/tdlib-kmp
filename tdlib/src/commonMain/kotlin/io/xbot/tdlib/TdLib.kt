@@ -22,6 +22,9 @@ public interface TdLib {
      * The next update or answer of any client (with `@client_id`), or null after [timeout].
      * Like `td_receive`, only one caller may wait at a time.
      *
+     * An event taken from TDLib is returned even to a caller cancelled meanwhile, so none is lost. Limit the wait
+     * with [timeout] rather than `withTimeout`, which discards what its block returns after it has fired.
+     *
      * @throws TdLibUnavailableException when TDLib is gone (web: the worker failed or TDLib aborted).
      */
     public suspend fun receive(timeout: Duration): String?

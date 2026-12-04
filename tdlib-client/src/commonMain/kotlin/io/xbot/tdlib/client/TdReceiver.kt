@@ -67,8 +67,8 @@ internal class TdReceiver private constructor(val tdLib: TdLib) {
                         break
                     }
                 }
-            } catch (e: TdLibUnavailableException) {
-                fail(e)
+            } catch (e: Throwable) {
+                fail(e as? TdLibUnavailableException ?: TdLibUnavailableException("TdLib.receive failed", e))
             }
         }
     }
@@ -100,7 +100,7 @@ internal class TdReceiver private constructor(val tdLib: TdLib) {
     }
 
     private suspend fun fail(cause: TdLibUnavailableException) {
-        val (answers, orphans) = mutex.withLock {
+        val [answers, orphans] = mutex.withLock {
             running = false
             pending.drain() to clients.drain()
         }
