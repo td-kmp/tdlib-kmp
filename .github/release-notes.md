@@ -1,4 +1,6 @@
-TDLib **@TDLIB@** for Kotlin Multiplatform: Android, JVM, iOS, macOS, Linux, Windows and the web.
+TDLib **@TDLIB@** for Kotlin Multiplatform: Android, JVM, iOS, macOS, tvOS, watchOS, Linux, Windows and the web.
+
+Requires Kotlin 2.5, Java 21 on the JVM, and API level 24 with `jvmTarget` 21 on Android.
 
 ```toml
 [versions]

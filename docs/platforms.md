@@ -2,11 +2,15 @@
 
 ## Android
 
-Nothing to set up. The AAR contains TDLib for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86`, and the R8 rules it needs.
+The AAR contains TDLib for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86`, and the R8 rules it needs.
+
+Compile with `jvmTarget` 21. The library is Java 21 bytecode, and Kotlin does not inline it into a lower target: a call of `updatesOf` fails with "Cannot inline bytecode built with JVM target 21".
 
 ## JVM
 
 TDLib comes from `tdlib-kmp-jvm-runtime`, a transitive dependency, for macOS, Linux and Windows on x64 and arm64.
+
+The library needs Java 21 to run and, as on Android, `jvmTarget` 21.
 
 ### One platform instead of six
 

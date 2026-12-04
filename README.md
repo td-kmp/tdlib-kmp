@@ -20,7 +20,7 @@
 
 TDLib itself is included for every target. On the web it runs in a [Web Worker](docs/web.md) that your application adds.
 
-Requires Kotlin 2.5, Java 21 on the JVM and API level 24 on Android.
+Requires Kotlin 2.5, Java 21 on the JVM, and API level 24 with [`jvmTarget` 21](docs/platforms.md#android) on Android.
 
 ## Setup
 
