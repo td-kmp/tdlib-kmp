@@ -34,4 +34,6 @@ dependencies {
     // td-pack ships .tar.zst; Gradle's tarTree only knows gzip/bzip2.
     implementation(libs.aircompressor)
     implementation(libs.commons.compress)
+    // Writes the generated td_api sources.
+    implementation(libs.kotlinpoet)
 }

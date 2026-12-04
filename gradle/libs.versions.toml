@@ -15,6 +15,7 @@ kotlinx-browser = "0.6.1"
 vanniktech-maven-publish = "0.37.0"
 aircompressor = "2.0.3"
 commons-compress = "1.28.0"
+kotlinpoet = "2.4.0"
 
 # AndroidX Test
 androidx-test = "1.7.0"
@@ -26,6 +27,7 @@ android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref
 vanniktech-maven-publish-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "vanniktech-maven-publish" }
 aircompressor = { module = "io.airlift:aircompressor", version.ref = "aircompressor" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinpoet" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidx-test" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
