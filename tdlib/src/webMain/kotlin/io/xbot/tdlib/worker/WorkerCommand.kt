@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package io.xbot.tdlib.worker
 
 /** What a request asks the worker to do; which fields are set depends on [cmd]. */

@@ -3,13 +3,9 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.kotlin.dsl.getByType
-import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
-import org.gradle.nativeplatform.MachineArchitecture
-import org.gradle.nativeplatform.OperatingSystemFamily
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
-import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 import org.jetbrains.kotlin.gradle.tasks.CInteropProcess
 
 class TdlibConventionPlugin : Plugin<Project> {
@@ -20,7 +16,6 @@ class TdlibConventionPlugin : Plugin<Project> {
         kotlin.targets.withType(KotlinNativeTarget::class.java).configureEach {
             configureNativeTarget(this, natives)
         }
-        useHostJvmNativesInTests()
         pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
             configureAndroid(natives)
         }
@@ -30,7 +25,7 @@ class TdlibConventionPlugin : Plugin<Project> {
 private fun Project.configureNativeTarget(target: KotlinNativeTarget, natives: TdlibNatives) {
     val asset = target.konanTarget.tdpackAsset
     val extract = natives.extract(asset)
-    val dir = layout.buildDirectory.dir("tdlib-natives/$asset").get().asFile
+    val dir = natives.directory(asset).get().asFile
 
     val interop = target.compilations.getByName("main").cinterops.create("tdjson") {
         definitionFile.set(file("src/nativeInterop/cinterop/tdjson.def"))
@@ -38,23 +33,10 @@ private fun Project.configureNativeTarget(target: KotlinNativeTarget, natives: T
         // Not `libraryPaths` in the .def: cinterop would record that absolute path in the klib manifest.
         extraOpts("-libraryPath", dir.resolve("lib").absolutePath)
     }
-    tasks.withType(CInteropProcess::class.java).matching { it.name == interop.interopProcessingTaskName }.configureEach {
+    tasks.withType(CInteropProcess::class.java).named { it == interop.interopProcessingTaskName }.configureEach {
         inputs.dir(extract.flatMap { it.outputDirectory })
             .withPropertyName("tdlibNatives")
             .withPathSensitivity(PathSensitivity.RELATIVE)
-    }
-}
-
-// Without OS/arch attributes :tdlib-jvm-runtime resolves to every platform's jar.
-fun Project.useHostJvmNativesInTests() {
-    val host = TdlibJvmPlatform.host()
-    extensions.getByType<KotlinMultiplatformExtension>().targets.withType(KotlinJvmTarget::class.java).configureEach {
-        configurations.matching { it.name == "${name}TestRuntimeClasspath" }.configureEach {
-            attributes {
-                attribute(OperatingSystemFamily.OPERATING_SYSTEM_ATTRIBUTE, objects.named(host.gradleOs))
-                attribute(MachineArchitecture.ARCHITECTURE_ATTRIBUTE, objects.named(host.gradleArch))
-            }
-        }
     }
 }
 

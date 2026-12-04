@@ -8,7 +8,7 @@
 |---|---|---|
 | Android | `android` (minSdk 24) | In the process, natives included |
 | JVM | `jvm` on macOS, Linux, Windows | In the process, natives included |
-| Apple | `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `macosX64` | In the process, linked statically |
+| Apple | `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64` | In the process, linked statically |
 | Linux, Windows | `linuxX64`, `linuxArm64`, `mingwX64` | In the process, linked statically |
 | Web | `js`, `wasmJs` | In a Web Worker your application provides |
 
@@ -128,7 +128,7 @@ kotlin {
 
     sourceSets {
         webMain.dependencies {
-            implementation(npm("tdlib-worker", layout.projectDirectory.dir("worker").asFile))
+            npm("tdlib-worker", layout.projectDirectory.dir("worker").asFile)
         }
     }
 }

@@ -7,17 +7,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 /** Generates the td_api DTOs of the `tdlib.version` schema (or `-Ptdlib.schema=<file>`) into commonMain. */
 class TdlibApiPlugin : Plugin<Project> {
     override fun apply(project: Project): Unit = with(project) {
-        val version = providers.gradleProperty("tdlib.version")
         val localSchema = providers.gradleProperty("tdlib.schema")
         // td-pack publishes the schema next to the natives: td-api-v<version>.tl.
-        val releasedSchema = configurations.create("tdApiSchema") {
-            isCanBeConsumed = false
-            isCanBeResolved = true
-            isTransitive = false
-            dependencies.addLater(version.map { v ->
-                project.dependencies.create("io.github.xephosbot.td-pack:td-api-v$v:$v@tl")
-            })
-        }
+        val releasedSchema = tdpackRelease("tdApiSchema", "tl") { version -> "td-api-v$version" }
         val generate = tasks.register<GenerateTdApi>("generateTdApi") {
             group = "tdlib"
             if (localSchema.isPresent) schema.from(rootProject.file(localSchema.get())) else schema.from(releasedSchema)
@@ -27,6 +19,5 @@ class TdlibApiPlugin : Plugin<Project> {
         extensions.getByType<KotlinMultiplatformExtension>().sourceSets.named("commonMain") {
             kotlin.srcDir(generate.flatMap { it.outputDirectory })
         }
-        useHostJvmNativesInTests()
     }
 }

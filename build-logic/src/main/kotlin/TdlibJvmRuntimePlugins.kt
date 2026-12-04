@@ -1,4 +1,5 @@
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
@@ -29,8 +30,8 @@ class TdlibJvmRuntimePlatformPlugin : Plugin<Project> {
         pluginManager.apply("com.vanniktech.maven.publish")
 
         extensions.configure<JavaPluginExtension> {
-            sourceCompatibility = org.gradle.api.JavaVersion.VERSION_1_8
-            targetCompatibility = org.gradle.api.JavaVersion.VERSION_1_8
+            sourceCompatibility = JavaVersion.toVersion(TDLIB_JVM_TARGET.target)
+            targetCompatibility = JavaVersion.toVersion(TDLIB_JVM_TARGET.target)
         }
 
         val extract = TdlibNatives(this).extract(platform.tdpackAsset)
