@@ -25,8 +25,10 @@ internal val JsonObject.extra: Long get() = getValue("@extra").jsonPrimitive.lon
 
 internal val JsonObject.name: String get() = getValue("name").jsonPrimitive.content
 
+internal val JsonObject.type: String get() = getValue("@type").jsonPrimitive.content
+
 internal val okAnswer: Answer = { request, clientId ->
-    """{"@type":"ok","@extra":${request.extra},"@client_id":$clientId}"""
+    request["@extra"]?.let { """{"@type":"ok","@extra":$it,"@client_id":$clientId}""" }
 }
 
 internal val noAnswer: Answer = { _, _ -> null }
@@ -34,7 +36,8 @@ internal val noAnswer: Answer = { _, _ -> null }
 /** A TDLib of the test's own: it keeps what is sent, answers with [answer] and hands out the events it is given. */
 internal class FakeTdLib(private val answer: Answer = okAnswer) : TdLib {
     val sent = Channel<JsonObject>(Channel.UNLIMITED)
-    private val events = Channel<String?>(Channel.UNLIMITED)
+    val executed = Channel<JsonObject>(Channel.UNLIMITED)
+    private val events = Channel<String>(Channel.UNLIMITED)
     private var nextClientId = 1
 
     override fun createClientId(): Int = nextClientId++
@@ -47,7 +50,10 @@ internal class FakeTdLib(private val answer: Answer = okAnswer) : TdLib {
 
     override suspend fun receive(timeout: Duration): String? = withTimeoutOrNull(timeout) { events.receive() }
 
-    override suspend fun execute(request: String): String? = null
+    override suspend fun execute(request: String): String? {
+        executed.trySend(TdJson.parseToJsonElement(request).jsonObject)
+        return null
+    }
 
     override fun setLogMessageHandler(maxVerbosityLevel: Int, handler: TdLogMessageHandler?) = Unit
 
@@ -56,12 +62,7 @@ internal class FakeTdLib(private val answer: Answer = okAnswer) : TdLib {
     }
 
     /** An update of [client], framed as TDLib frames one. */
-    fun emitUpdate(client: TdClient, update: String) = emit("""${update.dropLast(1)},"@client_id":${client.id}}""")
-
-    /** [receive] returns null at once, as when its timeout passes without an event. */
-    fun timeOut() {
-        events.trySend(null)
-    }
+    fun emitUpdate(client: AbstractTdClient, update: String) = emit("""${update.dropLast(1)},"@client_id":${client.id}}""")
 
     /** TDLib is gone: [receive] throws from now on. */
     fun stop() = fail(TdLibUnavailableException("stopped"))

@@ -1,3 +1,5 @@
+import io.xbot.convention.GenerateTdApi
+import io.xbot.convention.tdpackRelease
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.getByType

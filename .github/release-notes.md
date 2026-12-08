@@ -4,6 +4,8 @@ Requires Kotlin 2.5, Java 21 on the JVM, and API level 24 with `jvmTarget` 21 on
 
 Since `1.0.0-alpha04` there is no Kotlin/Native target `macosX64`: Kotlin 2.5 no longer supports it. The JVM artifact still runs on Intel Macs.
 
+Since `1.0.0-alpha05` `TdClient.create` doesn't suspend, `updatesOf` is an extension to import, and what is only for bots or for testing TDLib needs an opt-in to `TdBotsOnly` or `TdTestOnly`.
+
 ```toml
 [versions]
 tdlib = "@VERSION@"

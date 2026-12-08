@@ -31,3 +31,5 @@ dependencyResolutionManagement {
         }
     }
 }
+
+include(":convention")

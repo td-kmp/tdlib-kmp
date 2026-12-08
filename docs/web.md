@@ -43,7 +43,7 @@ kotlin {
 ## 3. Create the client
 
 ```kotlin
-suspend fun createClient(): TdClient = TdClient.create(WorkerTdLib(createWorker()))
+fun createClient(): TdClient = TdClient.create(WorkerTdLib(createWorker()))
 
 @OptIn(ExperimentalWasmJsInterop::class)
 fun createWorker(): Worker =

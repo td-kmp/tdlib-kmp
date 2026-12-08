@@ -2,7 +2,7 @@
 # Android
 android-minsdk = "24"
 android-compilesdk = "37"
-android-compilesdk-minor = "1"
+android-minorsdk = "1"
 android-gradle-plugin = "9.5.3"
 
 # Kotlin
@@ -39,6 +39,7 @@ kotlinx-browser = { group = "org.jetbrains.kotlinx", name = "kotlinx-browser", v
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 android-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "android-gradle-plugin" }
+vanniktech-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-maven-publish" }
 tdlib-library = { id = "tdlib-library" }
 tdlib-convention = { id = "tdlib-convention" }
 tdlib-jvm-runtime = { id = "tdlib-jvm-runtime" }

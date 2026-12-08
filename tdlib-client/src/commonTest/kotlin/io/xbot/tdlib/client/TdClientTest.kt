@@ -9,6 +9,7 @@ import io.xbot.tdlib.api.GetTextEntities
 import io.xbot.tdlib.api.OptionValueString
 import io.xbot.tdlib.api.SetLogVerbosityLevel
 import io.xbot.tdlib.api.SetTdlibParameters
+import io.xbot.tdlib.api.TdTestOnly
 import io.xbot.tdlib.api.TestReturnError
 import io.xbot.tdlib.api.TextEntities
 import io.xbot.tdlib.api.toTdJson
@@ -64,6 +65,7 @@ class TdClientTest {
     }
 
     @Test
+    @OptIn(TdTestOnly::class)
     fun typedRequestsAndErrors() = test {
         val client = TdClient.create(tdLib)
         try {

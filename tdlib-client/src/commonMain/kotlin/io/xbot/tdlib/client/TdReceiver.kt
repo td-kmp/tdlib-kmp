@@ -1,119 +1,115 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package io.xbot.tdlib.client
 
 import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.TdLibUnavailableException
+import io.xbot.tdlib.api.AddLogMessage
 import io.xbot.tdlib.api.AuthorizationStateClosed
+import io.xbot.tdlib.api.Close
 import io.xbot.tdlib.api.TdFunction
 import io.xbot.tdlib.api.TdObject
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateAuthorizationState
 import io.xbot.tdlib.api.toTdJson
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.fetchAndUpdate
+import kotlin.concurrent.atomics.update
+import kotlin.concurrent.atomics.updateAndFetch
 import kotlin.time.Duration.Companion.seconds
 
-// TdLib.receive serves every client of a TdLib and allows one receiver, so one loop per TdLib
-// dispatches all its events: answers by "@extra", updates by "@client_id".
+internal typealias TdCallback = (Result<TdObject>) -> Unit
+
+// td_receive serves every client of a TdLib and allows one caller: one loop per TdLib routes its events.
 internal class TdReceiver private constructor(val tdLib: TdLib) {
-    private val mutex = Mutex()
-    private val clients = mutableMapOf<Int, TdClient>()
-    private val pending = mutableMapOf<Long, CompletableDeferred<TdEvent>>()
-    private var nextExtra = 1L
-    private var running = false
+    private val clients = AtomicReference(emptyMap<Int, AbstractTdClient>())
+    private val callbacks = AtomicReference(emptyMap<Long, TdCallback>())
+    private val nextExtra = AtomicLong(1)
+    private val receiving = AtomicBoolean(false)
 
-    suspend fun register(client: TdClient) = mutex.withLock {
-        clients[client.id] = client
-        ensureLoop()
+    fun register(client: AbstractTdClient) {
+        clients.update { it + (client.id to client) }
+        receive()
     }
 
-    suspend fun request(client: TdClient, function: TdFunction<*>): TdObject {
-        val answer = CompletableDeferred<TdEvent>()
-        val request = function.toTdJson()
-        // Sent under the lock, so requests reach TDLib in the order they were made.
-        val extra = mutex.withLock {
-            nextExtra++.also {
-                tdLib.send(client.id, request.withExtra(it))
-                pending[it] = answer
-                ensureLoop()
-            }
-        }
+    fun send(clientId: Int, function: TdFunction<*>, callback: TdCallback) {
+        val extra = nextExtra.fetchAndAdd(1)
+        callbacks.update { it + (extra to callback) }
+        receive()
         try {
-            // Decoded here rather than in the receive loop, and never on the caller's main thread.
-            return withContext(Dispatchers.Default) { answer.await().decode() }
-        } finally {
-            if (!answer.isCompleted) withContext(NonCancellable) { mutex.withLock { pending.remove(extra) } }
+            tdLib.send(clientId, function.toTdJson().withExtra(extra))
+        } catch (e: Throwable) {
+            callbacks.update { it - extra }
+            throw e
         }
     }
 
-    // The TdLib's loop, not a caller's: started under the lock, it runs while a client or a request expects an event.
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun ensureLoop() {
-        if (running) return
-        running = true
-        GlobalScope.launch(Dispatchers.Default) {
-            try {
-                while (true) {
-                    val event = tdLib.receive(1.seconds)
-                    if (event != null) {
-                        val _ = runCatching { dispatch(TdEvent(event)) }
-                    } else if (stopIfIdle()) {
-                        break
-                    }
-                }
-            } catch (e: Throwable) {
-                fail(e as? TdLibUnavailableException ?: TdLibUnavailableException("TdLib.receive failed", e))
+    fun close(clientId: Int) {
+        val _ = runCatching { tdLib.send(clientId, Close.toTdJson()) }
+    }
+
+    private fun receive() {
+        if (receiving.compareAndSet(expectedValue = false, newValue = true)) {
+            scope.launchOnSingleThread("TdLib") { loop() }
+        }
+    }
+
+    private suspend fun loop() {
+        try {
+            while (true) {
+                val event = tdLib.receive(1.seconds) ?: continue
+                val _ = runCatching { dispatch(TdEvent(event)) }
+            }
+        } catch (e: Throwable) {
+            receiving.store(false)
+            val cause = e as? TdLibUnavailableException ?: TdLibUnavailableException("TdLib.receive failed", e)
+            callbacks.exchange(emptyMap()).values.forEach { val _ = runCatching { it(Result.failure(cause)) } }
+            clients.exchange(emptyMap()).values.forEach {
+                val _ = runCatching { it.receive(UpdateAuthorizationState(AuthorizationStateClosed), last = true) }
             }
         }
-    }
-
-    private suspend fun stopIfIdle(): Boolean = mutex.withLock {
-        (clients.isEmpty() && pending.isEmpty()).also { idle -> if (idle) running = false }
     }
 
     private suspend fun dispatch(event: TdEvent) {
-        val extra = event.extra
-        if (extra != null) return answer(extra, event)
-        when (val update = runCatching { event.decode() }.getOrNull()) {
-            is Update -> deliver(update, event.clientId ?: event.parsedClientId ?: return)
-            // Not an update: an answer framed another way, or an object this td_api doesn't know.
-            else -> event.parsedExtra?.let { answer(it, event) }
+        val decoded = runCatching { event.decode() }
+        val update = decoded.getOrNull() as? Update
+        val extra = event.extra ?: if (update == null) event.parsedExtra else null
+        when {
+            extra != null -> callbacks.fetchAndUpdate { it - extra }[extra]?.invoke(decoded)
+            update != null -> deliver(update, event.clientId ?: event.parsedClientId ?: return)
+            else -> decoded.exceptionOrNull()?.let { report(event, it) }
         }
     }
 
-    private suspend fun answer(extra: Long, event: TdEvent) {
-        mutex.withLock { pending.remove(extra) }?.complete(event)
+    private fun deliver(update: Update, clientId: Int) {
+        val client = clients.load()[clientId] ?: return
+        val last = update is UpdateAuthorizationState && update.authorizationState is AuthorizationStateClosed
+        if (last) clients.update { it - clientId }
+        client.receive(update, last)
     }
 
-    private suspend fun deliver(update: Update, clientId: Int) {
-        val client = mutex.withLock { clients[clientId] } ?: return
-        client.onUpdate(update)
-        if (update is UpdateAuthorizationState && update.authorizationState is AuthorizationStateClosed) {
-            mutex.withLock { clients.remove(clientId) }
-        }
-    }
-
-    private suspend fun fail(cause: TdLibUnavailableException) {
-        val [answers, orphans] = mutex.withLock {
-            running = false
-            pending.drain() to clients.drain()
-        }
-        answers.forEach { it.completeExceptionally(cause) }
-        orphans.forEach { it.onUpdate(UpdateAuthorizationState(AuthorizationStateClosed)) }
+    // A td_api bug. Its message can quote the user's data, so only the type and the path are logged.
+    private suspend fun report(event: TdEvent, cause: Throwable) {
+        val path = PATH.find(cause.message.orEmpty())?.value?.let { " $it" }.orEmpty()
+        val text = "tdlib-kmp can't decode ${event.type} (${cause::class.simpleName}$path). " +
+            "This is a bug in tdlib-kmp, please report it at https://github.com/td-kmp/tdlib-kmp/issues"
+        tdLib.execute(AddLogMessage(verbosityLevel = 1, text = text).toTdJson())
     }
 
     companion object {
-        private val mutex = Mutex()
-        private val receivers = HashMap<TdLib, TdReceiver>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("TdReceiver"))
+        private val receivers = AtomicReference(emptyMap<TdLib, TdReceiver>())
 
-        suspend fun of(tdLib: TdLib): TdReceiver = mutex.withLock { receivers.getOrPut(tdLib) { TdReceiver(tdLib) } }
+        fun of(tdLib: TdLib): TdReceiver =
+            receivers.updateAndFetch { if (tdLib in it) it else it + (tdLib to TdReceiver(tdLib)) }.getValue(tdLib)
     }
 }
 
-private fun <V> MutableMap<*, V>.drain(): List<V> = values.toList().also { clear() }
+private val PATH = Regex("""at path: \$\S*""")

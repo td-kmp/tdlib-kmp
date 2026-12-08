@@ -1,5 +1,6 @@
 package io.xbot.tdlib.client
 
+import io.xbot.tdlib.api.SetOption
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateOption
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class TdClientUpdatesTest {
     @Test
@@ -39,6 +41,29 @@ class TdClientUpdatesTest {
         val files = async(start = CoroutineStart.UNDISPATCHED) { client.updatesOf<UpdateFile>().take(1).toList() }
         tdLib.emit("""{"@client_id":${client.id},${FILE.drop(1)}""")
         assertEquals(7, files.await().single().file.id)
+    }
+
+    @Test
+    fun theFirstCollectorAlsoGetsTheUpdatesBeforeIt() = fakeTdLibTest { tdLib ->
+        val client = TdClient.create(tdLib)
+        tdLib.emitUpdate(client, OPTION)
+        tdLib.emitUpdate(client, FILE)
+        // Answered after every update before it has been handled.
+        client.send(SetOption(name = "after"))
+        val first = async(start = CoroutineStart.UNDISPATCHED) { client.updates.take(3).toList() }
+        val second = async(start = CoroutineStart.UNDISPATCHED) { client.updates.take(1).toList() }
+        tdLib.emitUpdate(client, OPTION)
+        assertEquals(listOf(UpdateOption::class, UpdateFile::class, UpdateOption::class), first.await().map { it::class })
+        assertEquals(listOf(UpdateOption::class), second.await().map { it::class })
+    }
+
+    @Test
+    fun theFirstCollectorGetsOnlyTheLastKeptUpdates() = fakeTdLibTest { tdLib ->
+        val client = TdClient.create(tdLib)
+        tdLib.emitUpdate(client, FILE)
+        repeat(KEPT_UPDATES) { tdLib.emitUpdate(client, OPTION) }
+        client.send(SetOption(name = "after"))
+        assertTrue(client.updates.take(KEPT_UPDATES).toList().all { it is UpdateOption })
     }
 
     private companion object {

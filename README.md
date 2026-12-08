@@ -28,7 +28,7 @@ Requires Kotlin 2.5, Java 21 on the JVM, and API level 24 with [`jvmTarget` 21](
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.xephosbot:tdlib-kmp-client:1.8.71-1.0.0-alpha04")
+            implementation("io.github.xephosbot:tdlib-kmp-client:1.8.71-1.0.0-alpha05")
         }
     }
 }

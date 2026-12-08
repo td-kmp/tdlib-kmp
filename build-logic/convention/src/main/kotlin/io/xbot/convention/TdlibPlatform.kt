@@ -1,3 +1,5 @@
+package io.xbot.convention
+
 import org.gradle.nativeplatform.MachineArchitecture
 import org.gradle.nativeplatform.OperatingSystemFamily
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
