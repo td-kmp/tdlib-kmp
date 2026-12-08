@@ -6,11 +6,13 @@ import com.squareup.kotlinpoet.BOOLEAN
 import com.squareup.kotlinpoet.BYTE_ARRAY
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
+import com.squareup.kotlinpoet.DOUBLE
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.INT
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LIST
+import com.squareup.kotlinpoet.LONG
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
@@ -20,6 +22,15 @@ import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.joinToCode
+import io.xbot.convention.tl.TlClass
+import io.xbot.convention.tl.TlCombinator
+import io.xbot.convention.tl.TlDoc
+import io.xbot.convention.tl.TlField
+import io.xbot.convention.tl.TlSchema
+import io.xbot.convention.tl.TlType
+import io.xbot.convention.tl.camel
+import io.xbot.convention.tl.parseTlSchema
+import io.xbot.convention.tl.pascal
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
@@ -31,21 +42,6 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
-import io.xbot.convention.tl.TlAddition
-import io.xbot.convention.tl.TlArrayType
-import io.xbot.convention.tl.TlByteType
-import io.xbot.convention.tl.TlClass
-import io.xbot.convention.tl.TlMetadata
-import io.xbot.convention.tl.TlPrimitiveType
-import io.xbot.convention.tl.TlProperty
-import io.xbot.convention.tl.TlRefType
-import io.xbot.convention.tl.TlSealed
-import io.xbot.convention.tl.TlType
-import io.xbot.convention.tl.TlTypedScheme
-import io.xbot.convention.tl.capitalized
-import io.xbot.convention.tl.decapitalized
-import io.xbot.convention.tl.parseScheme
-import io.xbot.convention.tl.typed
 
 /** kotlinx.serialization DTOs for every td_api.tl type and function. */
 @CacheableTask
@@ -63,22 +59,22 @@ abstract class GenerateTdApi : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val tl = schema.singleFile.readBytes().parseScheme().data.typed()
+        val tl = parseTlSchema(schema.singleFile.readText())
         val root = outputDirectory.get().asFile.apply { deleteRecursively() }
         TdApiFiles(tl, packageName.get()).all().forEach { it.writeTo(root) }
     }
 }
 
-private val BYTES = TlArrayType(TlByteType)
+private val BYTES = TlType.Builtin.BYTES
 
-private class TdApiFiles(private val tl: TlTypedScheme, private val pkg: String) {
+private class TdApiFiles(private val tl: TlSchema, private val pkg: String) {
 
     private val tdObject = ClassName(pkg, "TdObject")
     private val tdFunction = ClassName(pkg, "TdFunction")
     private val serializable = ClassName("kotlinx.serialization", "Serializable")
     private val serialName = ClassName("kotlinx.serialization", "SerialName")
-    private val botsOnly = ClassName(pkg, "TdBotsOnly")
-    private val testOnly = ClassName(pkg, "TdTestOnly")
+    private val tdBotsOnly = ClassName(pkg, "TdBotsOnly")
+    private val tdTestOnly = ClassName(pkg, "TdTestOnly")
 
     // TDLib takes bytes as base64, which TdBytesSerializer writes.
     private val bytes = BYTE_ARRAY.copy(
@@ -89,16 +85,16 @@ private class TdApiFiles(private val tl: TlTypedScheme, private val pkg: String)
 
     fun all(): List<FileSpec> = buildList {
         add(file("TdObject", listOf(baseObject(), baseFunction())))
-        tl.sealed.forEach { (sealed, children) ->
-            val supertype = ClassName(pkg, sealed.type)
-            // A child of a type for bots only is one too.
-            val types = children.map { constructor(it, supertype, inherited = sealed.metadata.additions) }
-            add(file(sealed.type, listOf(abstractType(sealed)) + types))
+        tl.classes.forEach { (sealed, constructors) ->
+            val supertype = ClassName(pkg, sealed.name)
+            // A constructor of a type for bots only is one too.
+            val types = constructors.map { combinator(it, supertype, inherited = sealed.doc) }
+            add(file(sealed.name, listOf(sealedInterface(sealed)) + types))
         }
-        tl.objects.forEach { add(file(it.type, listOf(constructor(it, supertype = tdObject)))) }
+        tl.objects.forEach { add(file(it.result, listOf(combinator(it, supertype = tdObject)))) }
         // One file per first letter keeps ~900 functions to a few dozen files.
-        tl.functions.groupBy { it.type.first() }.forEach { (letter, functions) ->
-            val types = functions.map { constructor(it, supertype = tdFunction.parameterizedBy(ClassName(pkg, it.returnType))) }
+        tl.functions.groupBy { it.name.first().uppercaseChar() }.forEach { (letter, functions) ->
+            val types = functions.map { combinator(it, supertype = tdFunction.parameterizedBy(ClassName(pkg, it.result))) }
             add(file("Functions$letter", types))
         }
     }
@@ -129,55 +125,56 @@ private class TdApiFiles(private val tl: TlTypedScheme, private val pkg: String)
             .addTypeVariable(TypeVariableName("R", tdObject, variance = KModifier.OUT))
             .build()
 
-    private fun abstractType(sealed: TlSealed): TypeSpec =
-        TypeSpec.interfaceBuilder(sealed.type)
+    private fun sealedInterface(sealed: TlClass): TypeSpec =
+        TypeSpec.interfaceBuilder(sealed.name)
             .addModifiers(KModifier.SEALED)
-            .addDoc(sealed.metadata)
-            .addAnnotations(sealed.metadata.additions.optInMarkers().map { AnnotationSpec.builder(it).build() })
+            .addDoc(sealed.doc, fields = emptyList())
+            .addAnnotations(sealed.doc.markers().map { AnnotationSpec.builder(it).build() })
             .addAnnotation(serializable)
             .addSuperinterface(tdObject)
             .build()
 
-    private fun constructor(data: TlClass, supertype: TypeName, inherited: List<TlAddition> = emptyList()): TypeSpec {
-        val properties = data.metadata.properties
-        val markers = (data.metadata.additions + inherited).optInMarkers()
-        val type = if (properties.isEmpty()) TypeSpec.objectBuilder(data.type) else TypeSpec.classBuilder(data.type)
+    private fun combinator(combinator: TlCombinator, supertype: TypeName, inherited: TlDoc? = null): TypeSpec {
+        val name = combinator.name.pascal()
+        val fields = combinator.fields
+        val markers = (combinator.doc.markers() + inherited?.markers().orEmpty()).distinct()
+        val type = if (fields.isEmpty()) TypeSpec.objectBuilder(name) else TypeSpec.classBuilder(name)
         type.addModifiers(KModifier.DATA)
-            .addDoc(data.metadata)
+            .addDoc(combinator.doc, fields)
             .addAnnotations(markers.map { AnnotationSpec.builder(it).build() })
             .addAnnotation(serializable)
-            .addAnnotation(serialName(data.type.decapitalized()))
+            .addAnnotation(serialName(combinator.name))
             .addSuperinterface(supertype)
-        if (properties.isNotEmpty()) {
+        if (fields.isNotEmpty()) {
             val parameters = FunSpec.constructorBuilder()
-            properties.forEach { property ->
-                val propertyName = property.name.snakeToCamel()
-                val propertyType = property.className()
+            fields.forEach { field ->
+                val propertyName = field.name.camel()
+                val propertyType = field.typeName()
                 val parameter = ParameterSpec.builder(propertyName, propertyType)
-                property.default()?.let { parameter.defaultValue(it) }
+                field.default()?.let { parameter.defaultValue(it) }
                 parameters.addParameter(parameter.build())
 
-                val spec = PropertySpec.builder(propertyName, propertyType).initializer("%N", propertyName)
-                    .addAnnotations(property.additions.optInMarkers().map { AnnotationSpec.builder(it).build() })
-                if (propertyName != property.name) spec.addAnnotation(serialName(property.name))
-                type.addProperty(spec.build())
+                val property = PropertySpec.builder(propertyName, propertyType).initializer("%N", propertyName)
+                    .addAnnotations(field.doc.markers().map { AnnotationSpec.builder(it).build() })
+                if (propertyName != field.name) property.addAnnotation(serialName(field.name))
+                type.addProperty(property.build())
             }
             type.primaryConstructor(parameters.build())
-            if (properties.any { it.type.holdsBytes() }) type.addContentEquality(ClassName(pkg, data.type), properties, markers)
+            if (fields.any { it.type.holdsBytes() }) type.addContentEquality(ClassName(pkg, name), fields, markers)
         }
         return type.build()
     }
 
     // A data class compares arrays by reference: one with bytes compares them by content instead.
-    private fun TypeSpec.Builder.addContentEquality(type: ClassName, fields: List<TlProperty>, markers: List<ClassName>) {
+    private fun TypeSpec.Builder.addContentEquality(type: ClassName, fields: List<TlField>, markers: List<ClassName>) {
         // They read every field, those for bots only too.
-        val optIn = (fields.flatMap { it.additions }.optInMarkers() - markers.toSet()).takeIf { it.isNotEmpty() }?.let { used ->
+        val optIn = (fields.flatMap { it.doc.markers() }.distinct() - markers.toSet()).takeIf { it.isNotEmpty() }?.let { used ->
             AnnotationSpec.builder(ClassName("kotlin", "OptIn"))
                 .addMember(used.joinToString { "%T::class" }, *used.toTypedArray())
                 .build()
         }
         val equal = fields.map { field ->
-            val name = field.name.snakeToCamel()
+            val name = field.name.camel()
             when {
                 field.type == BYTES -> CodeBlock.of("this.%N.contentEquals(other.%N)", name, name)
                 field.type.holdsBytes() -> CodeBlock.of(
@@ -188,7 +185,7 @@ private class TdApiFiles(private val tl: TlTypedScheme, private val pkg: String)
             }
         }
         val hashes = fields.map { field ->
-            val name = field.name.snakeToCamel()
+            val name = field.name.camel()
             when {
                 field.type == BYTES -> CodeBlock.of("this.%N.contentHashCode()", name)
                 field.type.holdsBytes() -> CodeBlock.of("this.%N.fold(1) { hash, bytes -> 31 * hash + bytes.contentHashCode() }", name)
@@ -215,70 +212,51 @@ private class TdApiFiles(private val tl: TlTypedScheme, private val pkg: String)
         addFunction(hashCode.build())
     }
 
-    private fun TlType.holdsBytes(): Boolean = this == BYTES || (this is TlArrayType && type == BYTES)
+    private fun TlType.holdsBytes(): Boolean = this == BYTES || (this is TlType.Vector && element == BYTES)
 
     private fun serialName(name: String): AnnotationSpec = AnnotationSpec.builder(serialName).addMember("%S", name).build()
 
-    private val TlProperty.nullable: Boolean get() = additions.any { it is TlAddition.Nullable }
-
-    private val TlType.isObject: Boolean get() = this is TlRefType && kotlinType != "String"
-
-    private fun TlProperty.className(): TypeName {
-        check(!nullable || type.isObject || (type is TlArrayType && type.type.isObject)) {
+    private fun TlField.typeName(): TypeName {
+        val nullable = doc.nullable
+        check(!nullable || type is TlType.Object || (type is TlType.Vector && type.element is TlType.Object)) {
             "$name is documented as nullable, but only objects and their vectors' elements can be"
         }
-        return type.className(nullable)
+        return type.typeName(nullable)
     }
 
     // TDLib never sends a null vector, only null elements in one: a nullable vector's elements are.
-    private fun TlType.className(nullable: Boolean): TypeName = when (this) {
-        // int53 and int64 are Long: TDLib writes int64 as a string, kotlinx reads that into Long, and TDLib accepts the number back.
-        is TlPrimitiveType -> ClassName("kotlin", kotlinType)
-        is TlRefType -> when (kotlinType) {
-            "String" -> STRING
-            else -> ClassName(pkg, kotlinType).copy(nullable = nullable)
-        }
-        is TlArrayType -> when (type) {
-            TlByteType -> bytes
-            else -> LIST.parameterizedBy(type.className(nullable))
-        }
+    private fun TlType.typeName(nullable: Boolean): TypeName = when (this) {
+        TlType.Builtin.INT32 -> INT
+        // TDLib writes int64 as a string; kotlinx reads that into Long, and TDLib accepts the number back.
+        TlType.Builtin.INT53, TlType.Builtin.INT64 -> LONG
+        TlType.Builtin.DOUBLE -> DOUBLE
+        TlType.Builtin.STRING -> STRING
+        TlType.Builtin.BOOL -> BOOLEAN
+        TlType.Builtin.BYTES -> bytes
+        is TlType.Object -> ClassName(pkg, name.pascal()).copy(nullable = nullable)
+        is TlType.Vector -> LIST.parameterizedBy(element.typeName(nullable))
     }
 
     /** No default for a non-nullable object: TDLib never omits one. */
-    private fun TlProperty.default(): CodeBlock? = when (val type = type) {
-        is TlPrimitiveType -> CodeBlock.of(type.default)
-        is TlRefType -> when {
-            type.kotlinType == "String" -> CodeBlock.of("%S", "")
-            nullable -> CodeBlock.of("null")
-            else -> null
-        }
-        is TlArrayType -> when (type.type) {
-            TlByteType -> CodeBlock.of("%T(0)", BYTE_ARRAY)
-            else -> CodeBlock.of("%M()", MemberName("kotlin.collections", "emptyList"))
-        }
+    private fun TlField.default(): CodeBlock? = when (type) {
+        TlType.Builtin.INT32 -> CodeBlock.of("0")
+        TlType.Builtin.INT53, TlType.Builtin.INT64 -> CodeBlock.of("0L")
+        TlType.Builtin.DOUBLE -> CodeBlock.of("0.0")
+        TlType.Builtin.STRING -> CodeBlock.of("%S", "")
+        TlType.Builtin.BOOL -> CodeBlock.of("false")
+        TlType.Builtin.BYTES -> CodeBlock.of("%T(0)", BYTE_ARRAY)
+        is TlType.Vector -> CodeBlock.of("%M()", MemberName("kotlin.collections", "emptyList"))
+        is TlType.Object -> if (doc.nullable) CodeBlock.of("null") else null
     }
 
+    private fun TlDoc.markers(): List<ClassName> = listOfNotNull(tdBotsOnly.takeIf { botsOnly }, tdTestOnly.takeIf { testOnly })
+
     // Not "addKdoc": TypeSpec.Builder has addKdoc(format, vararg args), which would win and read the text as a format.
-    private fun TypeSpec.Builder.addDoc(metadata: TlMetadata): TypeSpec.Builder {
+    private fun TypeSpec.Builder.addDoc(doc: TlDoc, fields: List<TlField>): TypeSpec.Builder {
         val lines = buildList {
-            sentences(metadata.descriptions, metadata.additions)?.let(::add)
-            metadata.properties.forEach { property ->
-                sentences(property.descriptions, property.additions)?.let { add("@property ${property.name.snakeToCamel()} $it") }
-            }
+            doc.sentences.takeIf(String::isNotEmpty)?.let(::add)
+            fields.forEach { field -> field.doc.sentences.takeIf(String::isNotEmpty)?.let { add("@property ${field.name.camel()} $it") } }
         }
         return if (lines.isEmpty()) this else addKdoc("%L", lines.joinToString("\n"))
     }
-
-    private fun sentences(descriptions: List<String>, additions: List<TlAddition>): String? =
-        (descriptions + additions.strings()).joinToString(". ").ifEmpty { null }
-
-    private fun List<TlAddition>.optInMarkers(): List<ClassName> = listOfNotNull(
-        botsOnly.takeIf { any { it is TlAddition.BotsOnly } },
-        testOnly.takeIf { any { it is TlAddition.TestOnly } },
-    )
-
-    private fun List<TlAddition>.strings(): List<String> =
-        filterIsInstance<TlAddition.WithMessage>().mapNotNull(TlAddition.WithMessage::message)
 }
-
-private fun String.snakeToCamel(): String = split("_").joinToString("") { it.capitalized() }.decapitalized()

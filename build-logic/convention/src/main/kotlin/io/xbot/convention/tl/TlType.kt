@@ -1,39 +1,25 @@
 package io.xbot.convention.tl
 
-sealed class TlType(open val default: String) {
-    abstract val kotlinType: String
-}
+/** A field's type, as td_api.tl writes it. */
+sealed interface TlType {
+    enum class Builtin(val tl: String) : TlType {
+        INT32("int32"),
+        INT53("int53"),
+        INT64("int64"),
+        DOUBLE("double"),
+        STRING("string"),
+        BOOL("Bool"),
+        BYTES("bytes"),
+    }
 
-sealed class TlPrimitiveType(override val kotlinType: String, override val default: String) : TlType(default) {
-    override fun toString(): String = kotlinType
-}
+    data class Object(val name: String) : TlType
 
-object TlIntType : TlPrimitiveType("Int", "0")
-object TlLongType : TlPrimitiveType("Long", "0L")
-object TlByteType : TlPrimitiveType("Byte", "0")
-object TlDoubleType : TlPrimitiveType("Double", "0.0")
-object TlBooleanType : TlPrimitiveType("Boolean", "false")
+    data class Vector(val element: TlType) : TlType
 
-data class TlRefType(override val kotlinType: String) : TlType("null") {
-    override fun toString(): String = kotlinType
-}
-
-data class TlArrayType(val type: TlType) : TlType(type.arrayDefault) {
-    override val kotlinType: String = type.arrayKotlinType
-    override fun toString(): String = kotlinType
-}
-
-val TlType.arrayKotlinType: String get() = if (this is TlPrimitiveType) "${kotlinType}Array" else "List<${kotlinType}>"
-val TlType.arrayDefault: String get() = if (this is TlPrimitiveType) "${kotlinType.decapitalized()}ArrayOf()" else "emptyList()"
-
-fun String.toTlType(): TlType = when (val type = capitalized()) {
-    "Int32"          -> TlIntType
-    "Int53", "Int64" -> TlLongType
-    "Double"         -> TlDoubleType
-    "Bool"           -> TlBooleanType
-    "Bytes"          -> TlArrayType(TlByteType)
-    else             -> when {
-        type.startsWith("Vector<") -> TlArrayType(type.drop(7).dropLast(1).capitalized().toTlType())
-        else                      -> TlRefType(type)
+    companion object {
+        fun of(text: String): TlType = when {
+            text.startsWith("vector<") -> Vector(of(text.removeSurrounding("vector<", ">")))
+            else -> Builtin.entries.find { it.tl == text } ?: Object(text)
+        }
     }
 }
