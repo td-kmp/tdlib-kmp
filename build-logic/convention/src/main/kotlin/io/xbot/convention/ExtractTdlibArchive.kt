@@ -1,3 +1,5 @@
+package io.xbot.convention
+
 import io.airlift.compress.zstd.ZstdInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.gradle.api.DefaultTask

@@ -1,3 +1,5 @@
+package io.xbot.convention
+
 import org.gradle.api.Project
 
 private val JETPACK_VERSION = Regex("""\d+\.\d+\.\d+(-(alpha|beta|rc)\d{2})?""")

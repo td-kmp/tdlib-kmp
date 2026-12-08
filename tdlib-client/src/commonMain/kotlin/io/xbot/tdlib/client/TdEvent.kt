@@ -9,9 +9,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlin.jvm.JvmInline
 
-// What TdLib.receive returns: an update or an answer. TDLib appends "@extra" and then "@client_id" to the object
-// (td/telegram/ClientJson.cpp), so both are read off the event's end and it is decoded straight from its string;
-// an event that carries them elsewhere is parsed whole for them.
+// TDLib appends "@extra" and "@client_id" to an event (td/telegram/ClientJson.cpp): they are read off its end.
 @JvmInline
 internal value class TdEvent(private val json: String) {
     val extra: Long?
@@ -27,6 +25,9 @@ internal value class TdEvent(private val json: String) {
             return if (at < 0) null else json.substring(at + TRAILING_CLIENT_ID.length, json.length - 1).toIntOrNull()
         }
 
+    // TDLib writes "@type" first.
+    val type: String get() = json.substringAfter("\"@type\":\"", "").substringBefore('"')
+
     val parsedExtra: Long? get() = parsed(EXTRA)?.longOrNull
 
     val parsedClientId: Int? get() = parsed(CLIENT_ID)?.intOrNull
@@ -37,7 +38,6 @@ internal value class TdEvent(private val json: String) {
         TdJson.parseToJsonElement(json).jsonObject[field] as? JsonPrimitive
 }
 
-/** A request as TDLib takes it: with the "@extra" its answer comes back with, at the end as TDLib itself writes it. */
 internal fun String.withExtra(extra: Long): String = "${dropLast(1)}$TRAILING_EXTRA$extra}"
 
 private const val EXTRA = "@extra"

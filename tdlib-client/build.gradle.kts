@@ -1,3 +1,6 @@
+import io.xbot.convention.TDLIB_ARTIFACT_PREFIX
+import io.xbot.convention.configureTdlibPublishing
+
 plugins {
     alias(libs.plugins.android.multiplatform.library)
     alias(libs.plugins.tdlib.library)
