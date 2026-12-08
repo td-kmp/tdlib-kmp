@@ -9,7 +9,8 @@ plugins {
 dependencies {
     compileOnly(libs.kotlin.gradle.plugin)
     compileOnly(libs.android.gradle.plugin)
-    compileOnly(libs.vanniktech.maven.publish.plugin)
+    // Applied only through these plugins, never by a module, so it needs no apply false at the root.
+    implementation(libs.vanniktech.maven.publish.plugin)
     // td-pack ships .tar.zst; Gradle's tarTree only knows gzip/bzip2.
     implementation(libs.aircompressor)
     implementation(libs.commons.compress)
